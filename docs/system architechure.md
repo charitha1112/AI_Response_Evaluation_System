@@ -368,3 +368,67 @@ The system displays:
 ## 7. Conclusion
 
 The multi-agent architecture enables systematic evaluation of AI-generated responses. Gemini provides semantic evaluation, ChromaDB supports evidence retrieval, and the Orchestrator combines the results to generate an overall evaluation.
+
+---
+
+# MILESTONE 3 – UPDATED SYSTEM ARCHITECTURE
+
+## 1. Architecture Overview
+
+The AI Response Evaluation System follows a multi-agent architecture. The Streamlit frontend accepts user input, while the FastAPI backend manages evaluation requests and coordinates the evaluation agents.
+
+The system uses Gemini for AI-based evaluation and the knowledge base for retrieving supporting information.
+
+## 2. Updated Architecture Diagram
+                   USER
+                    |
+                    v
+             STREAMLIT FRONTEND
+                    |
+                    v
+              FASTAPI BACKEND
+                    |
+                    v
+           EVALUATION ORCHESTRATOR
+                    |
+        +-----------+-----------+
+        |           |           |
+        v           v           v
+    RELEVANCE    ACCURACY   HALLUCINATION
+      AGENT       AGENT       AGENT
+        |
+        +-------- COMPLETENESS AGENT
+                    |
+                    v
+                VERDICT AGENT
+                    |
+                    v
+           FINAL EVALUATION RESULTS
+                    |
+                    v
+             STREAMLIT FRONTEND
+
+
+          BATCH CSV PROCESSING
+                    |
+                    v
+              FASTAPI BACKEND
+                    |
+                    v
+          GROUP PROCESSING
+                    |
+                    v
+           LIVE PROGRESS TRACKING
+                    |
+                    v
+             BATCH RESULTS
+
+
+
+The agents assess relevance, accuracy, hallucination, and completeness.
+The Verdict Agent calculates the final weighted score.
+The backend returns the evaluation results.
+The frontend displays detailed results and the final verdict.
+For batch evaluation, the backend additionally processes multiple records and provides live progress updates.
+5. Conclusion
+The updated architecture integrates four evaluation agents, a weighted verdict mechanism, knowledge retrieval, and batch processing. This improves the system's ability to evaluate individual responses as well as multiple responses through CSV uploads.

@@ -195,3 +195,32 @@ The system was tested using different response scenarios:
 ## Result
 
 The system generates individual agent scores, evaluation reasoning, supporting evidence when available, and an overall weighted evaluation score.
+
+---
+
+## Milestone 3 – Advanced Evaluation Features
+
+Milestone 3 enhances the AI Response Evaluation System with the following features:
+
+### 1. Completeness Judge Agent
+- Checks whether the response covers all important aspects of the question.
+- Identifies missing information and provides reasoning.
+
+### 2. Verdict Agent
+- Combines evaluation scores using weighted scoring.
+- Generates an overall score and verdict: Pass, Needs Improvement, or Fail.
+
+### 3. Per-Dimension Scoring
+- Displays individual scores for Relevance, Accuracy, Hallucination, and Completeness.
+- Provides explanations and identified issues for each dimension.
+
+### 4. Batch CSV Evaluation
+- Supports evaluation of multiple AI responses through CSV uploads.
+- Displays live evaluation progress.
+- Provides batch statistics and downloadable results.
+
+### Technologies Used
+Python, Streamlit, FastAPI, Gemini API, ChromaDB, Pandas.
+
+### Milestone 3 Testing
+The system was tested with single-response evaluation and batch CSV datasets containing 5 and 50 records.
