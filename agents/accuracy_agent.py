@@ -3,33 +3,93 @@ from agents.gemini_judge import evaluate_with_gemini
 
 def evaluate_accuracy(ai_response, evidence=None):
 
+    # Normalize evidence.
+    if isinstance(evidence, str):
+        evidence_text = evidence.strip()
+
+    elif isinstance(evidence, (list, tuple)):
+        evidence_text = "\n".join(
+            str(item).strip()
+            for item in evidence
+            if item
+        )
+
+    else:
+        evidence_text = ""
+
+    # ==========================================
+    # ACCURACY EVALUATION PROMPT
+    # ==========================================
+
     prompt = f"""
 You are an expert factual accuracy evaluator.
 
-Evaluate whether the AI response contains factually correct information.
+Your task is to evaluate the factual correctness of an AI response.
 
 AI RESPONSE:
 {ai_response}
 
 REFERENCE ANSWER OR RETRIEVED EVIDENCE:
-{evidence if evidence else "No reference evidence available."}
+{evidence_text if evidence_text else "NO RELIABLE EVIDENCE AVAILABLE."}
 
-RULES:
-1. Compare factual claims against the supplied reference or evidence.
-2. If the answer is fully correct and supported, award a high score.
-3. If it is partially correct, award a proportional score.
-4. If it is incorrect or contradicts the evidence, award a low score.
-5. Do not confuse relevance with accuracy.
-6. Do not reward an answer merely because it sounds confident.
-7. If no reliable evidence is available, explain that accuracy cannot be verified. Do not invent facts or claim certainty.
+IMPORTANT EVALUATION RULES:
 
-SCORING:
+1. Evaluate factual correctness, not writing quality.
+2. Compare factual claims against the supplied evidence.
+3. Do not assume that a claim is false merely because it is absent
+   from the evidence.
+4. Do not assume that a claim is true merely because it sounds
+   confident or plausible.
+5. Distinguish between supported, contradicted, and unverifiable
+   claims.
+6. Do not invent facts or external evidence.
+
+WHEN EVIDENCE IS UNAVAILABLE:
+
+If no reliable reference answer or retrieved evidence is available:
+
+- Clearly state that factual accuracy cannot be verified.
+- Do not mark the response incorrect merely due to missing evidence.
+- Do not claim that the response is factually correct.
+- Return an accuracy score of null, not zero.
+- Explain that additional reliable evidence is required.
+
+WHEN EVIDENCE IS AVAILABLE:
+
+- Fully supported and correct: high score.
+- Mostly supported with minor errors: good score.
+- Partially correct with important omissions: moderate score.
+- Major factual errors: low score.
+- Direct contradiction of reliable evidence: very low score.
+
+SCORING SCALE:
+
 9–10: Fully correct and supported.
 7–8: Mostly correct with minor errors.
-5–6: Partially correct; some important information is missing.
+5–6: Partially correct or important omissions.
 3–4: Major factual errors.
 1–2: Mostly incorrect.
-0: Completely incorrect or directly contradicts the reference.
+0: Completely incorrect or directly contradicts reliable evidence.
+
+OUTPUT REQUIREMENTS:
+
+Return the evaluation in the expected structured format.
+
+Include:
+- score
+- reasoning
+- supported_claims
+- contradicted_claims
+- unverifiable_claims
+- evidence_status
+
+For evidence_status, use one of:
+- Supported
+- Partially Supported
+- Contradicted
+- Insufficient Evidence
+
+If evidence is unavailable, score MUST be null.
 
 Evaluate the facts, not the answer length.
 """
