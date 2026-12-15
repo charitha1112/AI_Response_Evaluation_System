@@ -94,3 +94,14 @@ RAGAS and TruLens are studied but not integrated into the current implementation
 11. Conclusion
 
 The project uses Python, Streamlit, and FastAPI for application development, custom evaluation agents for response assessment, and Sentence Transformers with ChromaDB for the knowledge-base retrieval pipeline.
+
+12. Additional Technologies Used in Milestone 4
+
+- SQLite: Stores evaluation history, batch information, and evaluation results.
+- ReportLab: Generates downloadable PDF evaluation reports.
+- Streamlit Charts: Displays evaluation statistics and scoring visualizations in the dashboard.
+- FastAPI: Provides dashboard summary, evaluation history, and PDF report endpoints.
+
+13. Conclusion
+
+The project combines Python, Streamlit, FastAPI, custom evaluation agents, and ChromaDB for AI response assessment and knowledge retrieval. Milestone 4 extends the system with SQLite-based data persistence, dashboard analytics, PDF report generation, and end-to-end testing.

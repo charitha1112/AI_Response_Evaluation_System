@@ -432,3 +432,59 @@ The frontend displays detailed results and the final verdict.
 For batch evaluation, the backend additionally processes multiple records and provides live progress updates.
 5. Conclusion
 The updated architecture integrates four evaluation agents, a weighted verdict mechanism, knowledge retrieval, and batch processing. This improves the system's ability to evaluate individual responses as well as multiple responses through CSV uploads.
+
+6. Milestone 4 – Dashboard and Reporting Architecture
+
+Milestone 4 extends the existing architecture with database persistence, dashboard analytics, and PDF report generation.
+
+6.1 Database Layer
+
+SQLite is used to store evaluation history and batch information.
+
+- Stores individual evaluation results.
+- Maintains batch evaluation records.
+- Stores evaluation scores and verdicts.
+- Provides historical data for dashboard analysis.
+
+6.2 Scoring Dashboard
+
+The Streamlit frontend communicates with FastAPI dashboard endpoints to retrieve stored evaluation information.
+
+The dashboard displays:
+
+- Total evaluations.
+- Successful and failed evaluations.
+- Average evaluation score.
+- Pass, Needs Improvement, and Fail distribution.
+- Average scores for individual evaluation dimensions.
+- Flagged response statistics.
+- Evaluation quality trends.
+- Batch evaluation history.
+
+6.3 PDF Report Generation
+
+The backend uses ReportLab to generate downloadable PDF reports for completed batch evaluations.
+
+Each report contains:
+
+1. Overall evaluation summary.
+2. Dimension-wise score breakdown.
+3. Individual evaluation results.
+4. Flagged responses.
+5. Improvement recommendations.
+
+6.4 Updated System Workflow
+
+1. The user submits an individual response or uploads a CSV file through Streamlit.
+2. FastAPI receives the evaluation request.
+3. The evaluation agents assess the AI-generated response.
+4. The Verdict Agent calculates the final score and verdict.
+5. Evaluation results are stored in SQLite.
+6. The dashboard retrieves stored data and displays evaluation statistics.
+7. The PDF report generator creates a downloadable batch evaluation report.
+
+7. Conclusion
+
+The updated architecture integrates four evaluation agents, weighted verdict generation, knowledge retrieval, batch processing, SQLite database persistence, dashboard analytics, and PDF report generation.
+
+These enhancements provide a complete workflow for evaluating individual and batch AI-generated responses, tracking evaluation history, analyzing quality trends, and generating structured reports.

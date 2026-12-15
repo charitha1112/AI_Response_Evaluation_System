@@ -14,9 +14,15 @@ st.set_page_config(
     layout="wide"
 )
 
-API_URL = "http://127.0.0.1:8000/evaluate"
-BATCH_START_URL = "http://127.0.0.1:8000/evaluate/batch/start"
-BATCH_PROGRESS_URL = "http://127.0.0.1:8000/evaluate/batch/progress"
+BASE_URL = "http://127.0.0.1:8000"
+
+API_URL = f"{BASE_URL}/evaluate"
+BATCH_START_URL = f"{BASE_URL}/evaluate/batch/start"
+BATCH_PROGRESS_URL = f"{BASE_URL}/evaluate/batch/progress"
+
+DASHBOARD_SUMMARY_URL = f"{BASE_URL}/dashboard/summary"
+DASHBOARD_HISTORY_URL = f"{BASE_URL}/dashboard/history"
+DASHBOARD_BATCHES_URL = f"{BASE_URL}/dashboard/batches"
 
 GROUP_SIZE = 5
 POLL_INTERVAL = 2
@@ -45,10 +51,6 @@ st.markdown("""
     text-align: center;
     border: 1px solid rgba(128,128,128,0.2);
 }
-.agent-title {
-    font-size: 19px;
-    font-weight: 600;
-}
 </style>
 """, unsafe_allow_html=True)
 
@@ -63,7 +65,7 @@ st.markdown(
 )
 
 # ==========================================
-# DISPLAY HELPERS
+# GENERAL HELPERS
 # ==========================================
 
 def safe_score(value):
@@ -72,6 +74,44 @@ def safe_score(value):
     except (TypeError, ValueError):
         return 0.0
 
+
+def clean_csv_value(value):
+    if pd.isna(value):
+        return None
+
+    value = str(value).strip()
+
+    if not value or value.lower() in ("nan", "none"):
+        return None
+
+    return value
+
+
+def extract_list(data, possible_keys):
+    """Extract a list from different possible API response formats."""
+
+    if isinstance(data, list):
+        return data
+
+    if isinstance(data, dict):
+        for key in possible_keys:
+            value = data.get(key)
+
+            if isinstance(value, list):
+                return value
+
+    return []
+
+
+def api_get(url):
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+
+# ==========================================
+# EVALUATION DISPLAY HELPERS
+# ==========================================
 
 def display_agent_result(name, result, icon):
     result = result if isinstance(result, dict) else {}
@@ -141,14 +181,9 @@ def display_evaluation(evaluation):
 
     col1, col2, col3 = st.columns(3)
 
-    with col1:
-        st.metric("Final Score", f"{final_score:.2f}/10")
-
-    with col2:
-        st.metric("Grade", grade)
-
-    with col3:
-        st.metric("Status", status)
+    col1.metric("Final Score", f"{final_score:.2f}/10")
+    col2.metric("Grade", grade)
+    col3.metric("Status", status)
 
     if status == "Pass":
         st.success("Evaluation Passed")
@@ -181,18 +216,6 @@ def display_evaluation(evaluation):
     )
 
 
-def clean_csv_value(value):
-    if pd.isna(value):
-        return None
-
-    value = str(value).strip()
-
-    if not value or value.lower() in ("nan", "none"):
-        return None
-
-    return value
-
-
 def get_record_evaluation(record):
     if record.get("status") != "Success":
         st.error(
@@ -200,16 +223,422 @@ def get_record_evaluation(record):
         )
         return
 
-    display_evaluation(record.get("evaluation", {}))
+    display_evaluation(record.get("evaluation") or {})
 
 
 # ==========================================
-# TABS
+# DASHBOARD HELPERS
 # ==========================================
 
-single_tab, batch_tab = st.tabs([
+def get_dimension_averages(history_records):
+    dimensions = [
+        "relevance",
+        "accuracy",
+        "hallucination",
+        "completeness"
+    ]
+
+    scores = {dimension: [] for dimension in dimensions}
+
+    for record in history_records:
+        evaluation = record.get("evaluation_json") or record.get("evaluation") or {}
+
+        if isinstance(evaluation, str):
+            try:
+                import json
+                evaluation = json.loads(evaluation)
+            except (ValueError, TypeError):
+                evaluation = {}
+
+        agent_results = evaluation.get("evaluation_results", {})
+
+        if not isinstance(agent_results, dict):
+            continue
+
+        for dimension in dimensions:
+            agent = agent_results.get(dimension, {})
+
+            if isinstance(agent, dict) and agent.get("score") is not None:
+                scores[dimension].append(
+                    safe_score(agent.get("score"))
+                )
+
+    return {
+        dimension: (
+            sum(values) / len(values) if values else 0
+        )
+        for dimension, values in scores.items()
+    }
+
+
+def build_history_dataframe(history_records):
+    rows = []
+
+    for record in history_records:
+        rows.append({
+            "ID": record.get("id", ""),
+            "Batch ID": record.get("batch_id", ""),
+            "Question": record.get("question", ""),
+            "Score": safe_score(record.get("final_score")),
+            "Grade": record.get("grade", ""),
+            "Verdict": record.get("verdict", ""),
+            "Status": record.get("status", ""),
+            "Date": record.get("created_at", "")
+        })
+
+    return pd.DataFrame(rows)
+
+
+def display_dashboard():
+    st.markdown("## 📊 Evaluation Scoring Dashboard")
+
+    st.write(
+        "Monitor evaluation performance, verdict distribution, "
+        "dimension scores, hallucination frequency and quality trends."
+    )
+
+    if st.button("🔄 Refresh Dashboard"):
+        st.rerun()
+
+    try:
+        summary = api_get(DASHBOARD_SUMMARY_URL)
+        history_data = api_get(DASHBOARD_HISTORY_URL)
+        batches_data = api_get(DASHBOARD_BATCHES_URL)
+
+        history_records = extract_list(
+            history_data,
+            ["records", "evaluations", "history", "items"]
+        )
+
+        batches = extract_list(
+            batches_data,
+            ["batches", "records", "items"]
+        )
+
+    except requests.exceptions.ConnectionError:
+        st.error("Cannot connect to the backend. Start FastAPI first.")
+        return
+
+    except requests.exceptions.RequestException as error:
+        st.error(f"Dashboard API error: {error}")
+        return
+
+    # ======================================
+    # OVERALL METRICS
+    # ======================================
+
+    st.markdown("### Overall Evaluation Statistics")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Total Evaluations",
+        summary.get("total_evaluations", 0)
+    )
+
+    col2.metric(
+        "Successful",
+        summary.get("successful_evaluations", 0)
+    )
+
+    col3.metric(
+        "Failed",
+        summary.get("failed_evaluations", 0)
+    )
+
+    col4.metric(
+        "Average Score",
+        f"{safe_score(summary.get('average_score')):.2f}/10"
+    )
+
+    st.divider()
+
+    # ======================================
+    # VERDICT DISTRIBUTION
+    # ======================================
+
+    st.markdown("### Verdict Distribution")
+
+    verdict_counts = summary.get("verdict_counts", {})
+
+    verdict_df = pd.DataFrame({
+        "Verdict": [
+            "Pass",
+            "Needs Improvement",
+            "Fail"
+        ],
+        "Evaluations": [
+            verdict_counts.get("Pass", 0),
+            verdict_counts.get("Needs Improvement", 0),
+            verdict_counts.get("Fail", 0)
+        ]
+    })
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.bar_chart(
+            verdict_df.set_index("Verdict")
+        )
+
+    with col2:
+        st.markdown("#### Verdict Counts")
+
+        for verdict, count in verdict_counts.items():
+            st.metric(verdict, count)
+
+    st.divider()
+
+    # ======================================
+    # DIMENSION SCORES
+    # ======================================
+
+    st.markdown("### Average Dimension Scores")
+
+    dimension_averages = summary.get(
+        "dimension_averages", {}
+    )
+
+    dimension_names = [
+        "relevance",
+        "accuracy",
+        "hallucination",
+        "completeness"
+    ]
+
+    dimension_df = pd.DataFrame({
+        "Dimension": [
+            name.capitalize() for name in dimension_names
+        ],
+        "Average Score": [
+            safe_score(dimension_averages.get(name, 0))
+            for name in dimension_names
+        ]
+    })
+
+    st.bar_chart(
+        dimension_df.set_index("Dimension")
+    )
+
+    cols = st.columns(4)
+
+    for index, dimension in enumerate(dimension_names):
+        cols[index].metric(
+            dimension.capitalize(),
+            f"{safe_score(dimension_averages.get(dimension, 0)):.2f}/10"
+        )
+
+    st.divider()
+
+    # ======================================
+    # HALLUCINATION AND FLAGGED RECORDS
+    # ======================================
+
+    st.markdown("### Hallucination and Reliability Statistics")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Flagged Records",
+        summary.get("flagged_records", 0)
+    )
+
+    col2.metric(
+        "Unsupported Claims",
+        summary.get("unsupported_claims", 0)
+    )
+
+    col3.metric(
+        "Contradicted Claims",
+        summary.get("contradicted_claims", 0)
+    )
+
+    col4.metric(
+        "Missing Aspects",
+        summary.get("missing_aspects", 0)
+    )
+
+    st.divider()
+
+    # ======================================
+    # QUALITY TRENDS
+    # ======================================
+
+    st.markdown("### Evaluation Quality Trends")
+
+    if history_records:
+        trend_df = build_history_dataframe(history_records)
+
+        if "Date" in trend_df.columns:
+            trend_df["Date"] = pd.to_datetime(
+                trend_df["Date"],
+                errors="coerce"
+            )
+
+            valid_trends = trend_df.dropna(subset=["Date"])
+
+            if not valid_trends.empty:
+                valid_trends["Date"] = (
+                    valid_trends["Date"].dt.date
+                )
+
+                daily_trend = (
+                    valid_trends.groupby("Date")["Score"]
+                    .mean()
+                    .reset_index()
+                    .set_index("Date")
+                )
+
+                st.line_chart(daily_trend)
+
+            else:
+                st.info(
+                    "Date information is unavailable for quality trends."
+                )
+
+        else:
+            st.info("No date information is available.")
+
+    else:
+        st.info(
+            "No evaluation history available yet. "
+            "Complete evaluations to generate quality trends."
+        )
+
+    st.divider()
+
+    # ======================================
+    # BATCH HISTORY
+    # ======================================
+
+    st.markdown("### Batch Evaluation History")
+
+    if batches:
+        batch_df = pd.DataFrame(batches)
+        st.dataframe(
+            batch_df,
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.info("No batch evaluation history available.")
+
+    st.divider()
+    # ==========================================
+# M4.2 — DOWNLOAD PDF BATCH REPORT
+# ==========================================
+
+st.markdown("### 📄 Download Batch Evaluation Report")
+
+try:
+    batch_response = requests.get(
+        DASHBOARD_BATCHES_URL,
+        timeout=30
+    )
+    batch_data = extract_list(
+    batch_response.json(),
+    ["batches", "records", "items", "history"]
+)
+    valid_batches = [
+        batch for batch in batch_data
+        if batch.get("batch_id")
+    ]
+
+    if valid_batches:
+
+        batch_options = {
+            (
+                f"Batch {batch['batch_id']} "
+                f"({batch.get('total_records', 0)} records)"
+            ): batch["batch_id"]
+            for batch in valid_batches
+        }
+
+        selected_batch = st.selectbox(
+            "Select Batch",
+            options=list(batch_options.keys()),
+            key="pdf_batch_select"
+        )
+
+        selected_batch_id = batch_options[selected_batch]
+
+        if st.button(
+            "📥 Generate PDF Report",
+            type="primary",
+            key="generate_pdf_report"
+        ):
+
+            with st.spinner("Generating PDF report..."):
+
+                pdf_response = requests.get(
+                    f"{BASE_URL}/reports/batch/{selected_batch_id}/pdf",
+                    timeout=60
+                )
+
+                pdf_response.raise_for_status()
+
+                st.download_button(
+                    label="⬇️ Download PDF Report",
+                    data=pdf_response.content,
+                    file_name=f"batch_report_{selected_batch_id}.pdf",
+                    mime="application/pdf",
+                    key="download_pdf_report"
+                )
+
+    else:
+        st.info(
+            "No batch evaluations found. "
+            "Complete a batch evaluation to generate a PDF report."
+        )
+
+except requests.exceptions.RequestException as error:
+    st.error(f"Unable to generate PDF report: {error}")
+
+    # ======================================
+    # EVALUATION HISTORY
+    # ======================================
+
+    st.markdown("### Individual Evaluation History")
+
+    if history_records:
+        history_df = build_history_dataframe(history_records)
+
+        if "Verdict" in history_df.columns:
+            verdict_options = [
+                "All",
+                "Pass",
+                "Needs Improvement",
+                "Fail"
+            ]
+
+            selected_verdict = st.selectbox(
+                "Filter by Verdict",
+                verdict_options
+            )
+
+            if selected_verdict != "All":
+                history_df = history_df[
+                    history_df["Verdict"] == selected_verdict
+                ]
+
+        st.dataframe(
+            history_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+        st.info("No individual evaluation records available.")
+
+
+# ==========================================
+# MAIN TABS
+# ==========================================
+
+single_tab, batch_tab, dashboard_tab = st.tabs([
     "📝 Single Evaluation",
-    "📂 Batch CSV Evaluation"
+    "📂 Batch CSV Evaluation",
+    "📊 Scoring Dashboard"
 ])
 
 # ==========================================
@@ -264,7 +693,9 @@ with single_tab:
                 "source": source.strip() or None
             }
 
-            with st.spinner("Evaluating AI response using four judge agents..."):
+            with st.spinner(
+                "Evaluating AI response using four judge agents..."
+            ):
 
                 try:
                     response = requests.post(
@@ -274,12 +705,18 @@ with single_tab:
                     )
 
                     response.raise_for_status()
-
                     data = response.json()
 
                     st.success("Evaluation completed successfully!")
 
-                    display_evaluation(data.get("evaluation", {}))
+                    if data.get("evaluation_id"):
+                        st.caption(
+                            f"Saved Evaluation ID: {data['evaluation_id']}"
+                        )
+
+                    display_evaluation(
+                        data.get("evaluation", {})
+                    )
 
                 except requests.exceptions.Timeout:
                     st.error("Evaluation timed out. Please try again.")
@@ -290,11 +727,12 @@ with single_tab:
                         "Please check whether FastAPI is running."
                     )
 
-                except requests.exceptions.RequestException as e:
-                    st.error(f"API error: {e}")
+                except requests.exceptions.RequestException as error:
+                    st.error(f"API error: {error}")
 
-                except Exception as e:
-                    st.error(f"Unexpected error: {e}")
+                except Exception as error:
+                    st.error(f"Unexpected error: {error}")
+
 
 
 # ==========================================
@@ -327,23 +765,15 @@ with batch_tab:
 
             st.markdown("### 📋 CSV Preview")
 
-            st.write(
-                f"{len(df)} records available for evaluation."
-            )
-
             st.dataframe(
                 df.head(10),
                 use_container_width=True
             )
 
-            required_columns = [
-                "question",
-                "ai_response"
-            ]
+            required_columns = ["question", "ai_response"]
 
             missing_columns = [
-                column
-                for column in required_columns
+                column for column in required_columns
                 if column not in df.columns
             ]
 
@@ -410,14 +840,11 @@ with batch_tab:
                         st.markdown("### ⏳ Evaluation Progress")
 
                         progress_bar = st.progress(0)
-
                         progress_text = st.empty()
 
                         start_time = time.time()
 
                         try:
-
-                            # Start background batch job.
                             start_response = requests.post(
                                 BATCH_START_URL,
                                 json={"records": records},
@@ -427,7 +854,6 @@ with batch_tab:
                             start_response.raise_for_status()
 
                             start_data = start_response.json()
-
                             job_id = start_data["job_id"]
 
                             progress_text.info(
@@ -437,7 +863,6 @@ with batch_tab:
 
                             final_data = None
 
-                            # Poll backend for actual completed groups.
                             while True:
 
                                 progress_response = requests.get(
@@ -462,7 +887,7 @@ with batch_tab:
                                 )
 
                                 progress_bar.progress(
-                                    min(progress, 100)
+                                    min(int(progress), 100)
                                 )
 
                                 progress_text.info(
@@ -474,15 +899,12 @@ with batch_tab:
                                 )
 
                                 if progress_data.get("status") == "completed":
-
                                     final_data = progress_data
-
                                     progress_bar.progress(100)
 
                                     progress_text.success(
                                         "Grouped batch evaluation finished!"
                                     )
-
                                     break
 
                                 if progress_data.get("status") == "failed":
@@ -520,26 +942,14 @@ with batch_tab:
 
                             col1, col2, col3 = st.columns(3)
 
-                            col1.metric(
-                                "Total Records",
-                                total_records
-                            )
+                            col1.metric("Total Records", total_records)
+                            col2.metric("Successful", successful)
+                            col3.metric("Failed", failed)
 
-                            col2.metric(
-                                "Successful",
-                                successful
-                            )
-
-                            col3.metric(
-                                "Failed",
-                                failed
-                            )
-
-                            # ==================================
                             # BATCH STATISTICS
-                            # ==================================
 
                             scores = []
+
                             verdict_counts = {
                                 "Pass": 0,
                                 "Needs Improvement": 0,
@@ -553,9 +963,7 @@ with batch_tab:
                                 if record.get("status") != "Success":
                                     continue
 
-                                evaluation = record.get(
-                                    "evaluation", {}
-                                )
+                                evaluation = record.get("evaluation") or {}
 
                                 verdict = evaluation.get(
                                     "final_verdict", {}
@@ -628,9 +1036,7 @@ with batch_tab:
                                 verdict_df.set_index("Verdict")
                             )
 
-                            # ==================================
                             # INDIVIDUAL RECORD DETAILS
-                            # ==================================
 
                             st.markdown("## 🔎 Individual Record Details")
 
@@ -647,12 +1053,9 @@ with batch_tab:
                                 with st.expander(
                                     f"Record {record_number} — {status}"
                                 ):
-
                                     get_record_evaluation(record)
 
-                            # ==================================
                             # DOWNLOAD RESULTS
-                            # ==================================
 
                             export_rows = []
 
@@ -664,9 +1067,7 @@ with batch_tab:
                                     "error": record.get("error")
                                 }
 
-                                evaluation = record.get(
-                                    "evaluation", {}
-                                )
+                                evaluation = record.get("evaluation") or {}
 
                                 verdict = evaluation.get(
                                     "final_verdict", {}
@@ -694,13 +1095,13 @@ with batch_tab:
                                         agent_name, {}
                                     )
 
-                                    row[
-                                        f"{agent_name}_score"
-                                    ] = agent.get("score")
+                                    row[f"{agent_name}_score"] = (
+                                        agent.get("score")
+                                    )
 
-                                    row[
-                                        f"{agent_name}_reasoning"
-                                    ] = agent.get("reasoning")
+                                    row[f"{agent_name}_reasoning"] = (
+                                        agent.get("reasoning")
+                                    )
 
                                 export_rows.append(row)
 
@@ -732,23 +1133,33 @@ with batch_tab:
                                 "Check whether FastAPI is running."
                             )
 
-                        except Exception as e:
+                        except Exception as error:
                             st.error(
-                                f"Batch evaluation error: {e}"
+                                f"Batch evaluation error: {error}"
                             )
 
-        except Exception as e:
-            st.error(f"Unable to read CSV file: {e}")
-
-
-# ==========================================
-# FOOTER
+        except Exception as error:
+            st.error(f"Unable to read CSV file: {error}")
+            # ==========================================
+# SCORING DASHBOARD — M4.1
 # ==========================================
 
-st.markdown("---")
+with dashboard_tab:
 
-st.markdown(
-    "<center>AI Response Evaluation System | "
-    "Multi-Agent Evaluation Framework</center>",
-    unsafe_allow_html=True
-)
+    st.write(
+        "View evaluation performance, verdict distribution, "
+        "dimension scores, hallucination frequency, and evaluation trends."
+    )
+
+    try:
+        display_dashboard()
+
+    except requests.exceptions.ConnectionError:
+        st.error(
+            "Cannot connect to the backend. "
+            "Please make sure FastAPI is running."
+        )
+
+    except Exception as error:
+        st.error(f"Unable to load dashboard: {error}")
+       

@@ -124,3 +124,29 @@ This modular approach will make the system easier to develop, test and improve.
 The research carried out in this milestone provided an understanding of the major challenges involved in evaluating AI-generated responses. It also helped identify suitable evaluation techniques, existing frameworks, reference datasets and development technologies.
 
 The findings from this milestone will serve as the foundation for the next stages of the project, particularly system architecture design, input module development and reference knowledge base implementation.
+
+6. Milestone 4 – Dashboard Analytics and Evaluation Reporting
+
+Milestone 4 focuses on improving the usability, monitoring, and reporting capabilities of the AI Response Evaluation System.
+
+The research and implementation work covered the following areas:
+
+6.1 Evaluation Analytics
+
+A scoring dashboard was implemented to analyze evaluation results, including average scores, verdict distribution, dimension-wise performance, flagged responses, and evaluation trends.
+
+6.2 Data Persistence
+
+SQLite was integrated to maintain evaluation history and batch information. This allows the application to retrieve previously generated evaluation results for analysis.
+
+6.3 Automated PDF Reporting
+
+ReportLab was used to generate structured PDF reports containing batch summaries, dimension-wise scores, individual evaluation results, flagged responses, and improvement recommendations.
+
+6.4 End-to-End Testing
+
+Testing was conducted to verify single-response evaluation, batch processing, dashboard calculations, and PDF report generation.
+
+7. Conclusion
+
+Milestone 4 extends the research and development work through evaluation analytics, persistent storage, automated reporting, and end-to-end testing. These enhancements improve the system's ability to monitor AI response quality and present evaluation results in a structured and understandable format.

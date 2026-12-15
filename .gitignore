@@ -4,3 +4,5 @@ __pycache__/
 knowledge_base/chroma_db/
 .DS_Store
 .env
+evaluation_history.db
+m4_final_demo.csv

@@ -238,3 +238,62 @@ The system successfully processed all 50 records and displayed their evaluation 
 Milestone 3 extends the AI Response Evaluation System with completeness assessment, weighted verdict generation, detailed per-dimension scoring, and batch CSV processing with live progress tracking.
 
 The testing demonstrated successful single-response evaluation and batch processing of both five and fifty records.
+
+Milestone 4 – End-to-End Testing
+
+5. Testing Overview
+
+Milestone 4 testing was conducted to verify the dashboard, PDF report generation, single-response evaluation, and batch evaluation functionality.
+
+## 6. End-to-End Test Cases
+
+| Test ID | Test Scenario | Expected Result | Actual Result | Status |
+|---|---|---|---|---|
+| E2E-01 | Single evaluation with an incorrect answer | Incorrect response should be identified and receive a Fail verdict | Score: 4.60/10; Critical Reliability Issue | Pass |
+| E2E-02 | Single evaluation with a correct answer | Correct response should receive a high score and Pass verdict | Score: 10/10; Reliable | Pass |
+| E2E-03 | Batch evaluation using 50 CSV records | All records should be processed with progress updates | 50 successful, 0 failed | Pass |
+| E2E-04 | Scoring dashboard verification | Dashboard should display evaluation statistics, dimension averages, and flagged records | Dashboard statistics displayed successfully | Pass |
+| E2E-05 | PDF evaluation report generation | PDF should contain summary, dimension scores, individual results, flagged responses, and recommendations | Four-page PDF report generated successfully | Pass |
+
+7. Batch Evaluation Results
+
+The batch evaluation test used 50 records containing a mixture of correct and incorrect AI responses.
+
+- Total records: 50
+- Successful evaluations: 50
+- Failed evaluations: 0
+- Average score: 7.21/10 (PDF report batch)
+- Pass verdicts: 28
+- Fail verdicts: 22
+- Flagged records: 22
+
+8. Dashboard Testing
+
+The scoring dashboard was verified for:
+
+- Total evaluation count.
+- Successful and failed evaluation counts.
+- Average evaluation score.
+- Pass, Needs Improvement, and Fail distribution.
+- Average scores across evaluation dimensions.
+- Hallucination and flagged response statistics.
+- Evaluation quality trends.
+- Batch evaluation history.
+
+9. PDF Report Testing
+
+The PDF report was verified to contain:
+
+1. Overall batch evaluation summary.
+2. Dimension-wise score breakdown.
+3. Individual evaluation results.
+4. Flagged responses.
+5. Improvement recommendations.
+
+The report was successfully generated for the 50-record batch.
+
+10. Conclusion
+
+Milestone 4 end-to-end testing verified the main application workflows, including single-response evaluation, batch processing, dashboard statistics, and PDF report generation.
+
+All five documented end-to-end test cases passed during the testing process.
