@@ -91,17 +91,36 @@ AI RESPONSE/
 
 8. Installation and Execution
 
-Install dependencies:
+From Windows PowerShell in the project root:
 
-pip install -r requirements.txt
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
-Start the backend:
+Create a `.env` file in the project root:
 
-uvicorn backend.api:app --reload
+```text
+GEMINI_API_KEY=your_api_key_here
+```
 
-Start the frontend in another terminal:
+Start the backend in the first terminal:
 
-streamlit run frontend/app.py
+```powershell
+python -m uvicorn backend.api:app --reload
+```
+
+Start the frontend in a second terminal:
+
+```powershell
+.venv\Scripts\Activate.ps1
+python -m streamlit run frontend/app.py
+```
+
+Open `http://localhost:8501`. The FastAPI API documentation is available at
+`http://localhost:8000/docs`.
 
 9. Evaluation Techniques Studied
 

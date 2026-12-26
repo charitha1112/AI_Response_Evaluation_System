@@ -10,15 +10,13 @@ load_dotenv()
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 
-if not API_KEY:
-    raise ValueError(
-        "GEMINI_API_KEY is missing. Check your .env file."
-    )
+client = None
 
-client = genai.Client(
-    api_key=API_KEY,
-    http_options=types.HttpOptions(timeout=30000)
-)
+if API_KEY:
+    client = genai.Client(
+        api_key=API_KEY,
+        http_options=types.HttpOptions(timeout=30000)
+    )
 
 MODEL_NAME = "gemini-2.5-flash"
 
@@ -55,6 +53,12 @@ def is_retryable_error(error):
 
 
 def ask_gemini(prompt: str) -> str:
+
+    if client is None:
+        raise RuntimeError(
+            "GEMINI_API_KEY is missing. Create a .env file in the "
+            "project root and set GEMINI_API_KEY."
+        )
 
     start_time = time.time()
 

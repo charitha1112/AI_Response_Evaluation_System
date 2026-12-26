@@ -7,3 +7,6 @@ chromadb
 requests
 pandas
 datasets
+google-genai
+python-dotenv
+reportlab

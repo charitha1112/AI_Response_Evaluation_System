@@ -717,33 +717,28 @@ def dashboard_batches():
 def download_batch_report(batch_id: str):
 
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with get_connection() as conn:
+            cursor = conn.execute(
+                """
+                SELECT *
+                FROM evaluations
+                WHERE batch_id = ?
+                ORDER BY record_number
+                """,
+                (batch_id,)
+            )
 
-        cursor.execute(
-            """
-            SELECT *
-            FROM evaluations
-            WHERE batch_id = ?
-            ORDER BY record_number
-            """,
-            (batch_id,)
-        )
-
-        rows = cursor.fetchall()
-
-        conn.close()
+            columns = [
+                description[0]
+                for description in cursor.description
+            ]
+            rows = cursor.fetchall()
 
         if not rows:
             raise HTTPException(
                 status_code=404,
                 detail="No evaluation records found for this batch."
             )
-
-        columns = [
-            description[0]
-            for description in cursor.description
-        ]
 
         records = [
             dict(zip(columns, row))
