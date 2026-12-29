@@ -243,3 +243,22 @@ Python, Streamlit, FastAPI, Gemini API, ChromaDB, Pandas.
 
 ### Milestone 3 Testing
 The system was tested with single-response evaluation and batch CSV datasets containing 5 and 50 records.
+
+🚀 Live Deployment
+
+Frontend (Streamlit):
+https://airesponseevaluationsystem-ndyzh6ktqxq25cvkxae9hq.streamlit.app/
+
+Backend (FastAPI):
+https://ai-response-evaluation-system-1.onrender.com
+
+API Documentation:
+https://ai-response-evaluation-system-1.onrender.com/docs
+
+Features Available Online
+
+- Single response evaluation
+- Batch response evaluation
+- Relevance, accuracy, hallucination and completeness analysis
+- Evaluation scoring dashboard
+- PDF report generation
